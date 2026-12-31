@@ -34,7 +34,7 @@ The first deploy has to carry the secrets, because the Worker refuses to deploy 
 ```sh
 cat > ~/fifty-secrets.json   # {"INVITE_WORDS": "…", "GUEST_KEY": "…", "JOIN_EMAIL": "…"}
 cd apps/worker
-pnpm exec wrangler deploy --secrets-file ~/fifty-secrets.json --tag v0.1.0 --message "First deploy"
+pnpm exec wrangler deploy --secrets-file ~/fifty-secrets.json --tag v0.2.1 --message "First deploy"
 rm ~/fifty-secrets.json
 ```
 
