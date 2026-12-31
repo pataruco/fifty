@@ -8,11 +8,11 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
-    "@cloudflare/vitest-plugin": "^1.8.4",
+    "@cloudflare/vitest-plugin": "^1.13.2",
     "@playwright/test": "^1.65.1",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",
-    "wrangler": "^4.164.0"
+    "wrangler": "^4.177.0"
   }
 }
