@@ -1,15 +1,15 @@
 name: Deploy
 run-name: ${{ github.actor }} is deploying ${{ inputs.tag }}
 
-# Started by hand from a release tag. Pedro makes the first deploy himself
-# (see docs/runbooks/secrets-and-words.md); this workflow is for the ones
-# after it.
+# Started by hand from a release tag, the first deploy included. The
+# Worker's secrets live in the GitHub production environment and go up with
+# every deploy (see docs/runbooks/secrets-and-words.md).
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "The release tag to deploy, such as v0.1.0"
+        description: "The release tag to deploy, such as v0.2.1"
         required: true
         type: string
 
@@ -65,8 +65,24 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          INVITE_WORDS: ${{ secrets.INVITE_WORDS }}
+          GUEST_KEY: ${{ secrets.GUEST_KEY }}
+          JOIN_EMAIL: ${{ secrets.JOIN_EMAIL }}
           TAG: ${{ inputs.tag }}
-        run: pnpm exec wrangler deploy --tag "$TAG" --message "Deploy $TAG"
+        # A secret that is not set in GitHub arrives here empty. Stop then,
+        # or the deploy would replace the Worker's copy with nothing.
+        run: |
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID INVITE_WORDS GUEST_KEY JOIN_EMAIL; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::$name is not set in the production environment"
+              exit 1
+            fi
+          done
+          umask 077
+          secrets_file="$RUNNER_TEMP/worker-secrets.json"
+          trap 'rm -f "$secrets_file"' EXIT
+          jq -n '$ENV | {INVITE_WORDS, GUEST_KEY, JOIN_EMAIL}' > "$secrets_file"
+          pnpm exec wrangler deploy --secrets-file "$secrets_file" --tag "$TAG" --message "Deploy $TAG"
 
   smoke:
     name: Smoke test, and roll back if it fails
@@ -82,12 +98,27 @@ jobs:
       - name: Set environment and install dependencies
         uses: ./.github/actions/prepare
 
+      # The first deploy creates the address, and its DNS record and
+      # certificate take a few minutes. Later deploys pass at once.
+      - name: Wait for the site to answer
+        run: |
+          for _ in {1..40}; do
+            if curl --silent --fail --output /dev/null --max-time 10 https://fifty.pataruco.dev/; then
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::https://fifty.pataruco.dev did not answer in 10 minutes"
+          exit 1
+
       - name: Smoke test
         env:
           SMOKE_BASE_URL: https://fifty.pataruco.dev
           SMOKE_INVITE_WORDS: ${{ secrets.INVITE_WORDS }}
         run: pnpm exec moon run worker:smoke
 
+      # After the very first deploy there is no earlier version, so this
+      # step fails and the site stays up as deployed.
       - name: Roll back
         if: ${{ failure() }}
         working-directory: apps/worker
