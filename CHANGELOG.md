@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/pataruco/fifty/compare/v0.2.0...v0.2.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* update Wrangler and the test plugin to clear the ws alert ([c426ce8](https://github.com/pataruco/fifty/commit/c426ce8fd46cd3266a3eac272fd95a3df23159a1))
+
 ## [0.2.0](https://github.com/pataruco/fifty/compare/v0.1.0...v0.2.0) (2026-11-18)
 
 
